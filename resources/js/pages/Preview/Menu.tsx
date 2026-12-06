@@ -197,4 +197,4 @@ export default function Menu() {
     );
 }
 
-Menu.layout = { active: 'Menu' };
+Menu.layout = { active: 'menu' };

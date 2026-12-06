@@ -12,6 +12,7 @@ import { MoneyInput } from '@/components/money-input';
 import { MoneyText } from '@/components/money-text';
 import { Note } from '@/components/note';
 import { PageHeader } from '@/components/page-header';
+import { QuantityStepper } from '@/components/quantity-stepper';
 import { optionsFrom, SearchSelect, type SelectOption } from '@/components/search-select';
 import { TablePagination } from '@/components/table-pagination';
 import {
@@ -75,13 +76,13 @@ const replicas = [
     ['04.3 kosong', '/_preview/menu?state=empty&search=rendang'],
     ['04.4 tambah', '/_preview/menu?state=create'],
     ['04.7 hapus', '/_preview/menu?state=delete'],
-    ['03.5 Tutup shift (kasir)', '/_preview/tutup-shift?persona=kasir'],
-    ['01.1 POS', '/_preview/kasir'],
-    ['01.3 POS tanpa shift', '/_preview/kasir?shift=none'],
-    ['06.1 Dapur', '/_preview/dapur'],
+    ['03.5 Tutup shift (kasir)', '/_preview/close-shift?persona=cashier'],
+    ['01.1 POS', '/_preview/pos'],
+    ['01.3 POS tanpa shift', '/_preview/pos?shift=none'],
+    ['06.1 Dapur', '/_preview/kitchen'],
     ['03.1 Login', '/_preview/login'],
     ['03.2 Login gagal', '/_preview/login?error=1'],
-    ['03.3 Pilih outlet', '/_preview/pilih-outlet?persona=kasir'],
+    ['03.3 Pilih outlet', '/_preview/pick-outlet?persona=cashier'],
     ['Load more', '/_preview/load-more'],
 ] as const;
 
@@ -416,6 +417,7 @@ function CompositeSections() {
         : { column: 'name', direction: 'asc' };
     const [selection, setSelection] = useState(() => new Set<string>(query.get('bulk') ? ['menu-5', 'menu-7'] : []));
     const [price, setPrice] = useState<number | null>(28000);
+    const [portions, setPortions] = useState(2);
     const page = demoPage(Number(query.get('page') ?? 1), Number(query.get('per_page') ?? 10));
     const [picked, setPicked] = useState<SelectOption[]>([
         { value: 'ingredient-6', label: 'Beras', description: 'kg' },
@@ -464,6 +466,36 @@ function CompositeSections() {
                     <MoneyText value={-5000} className="text-sm" />
                     <MoneyText value={2000} sign className="text-sm text-success" />
                     <MoneyText value={50000} prefix={false} className="text-sm" />
+                </Row>
+            </Section>
+
+            <Section title="QuantityStepper" source="p_kasir.py stepper · 01.1">
+                <Row label="interaktif">
+                    <QuantityStepper
+                        value={portions}
+                        label="Es Teh Manis"
+                        onDecrement={() => setPortions((count) => Math.max(0, count - 1))}
+                        onIncrement={() => setPortions((count) => count + 1)}
+                    />
+                </Row>
+                <Row label="baris keranjang">
+                    <div className="flex w-105 items-center gap-3 border-y border-border px-5 py-3.5">
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="text-ui font-semibold">Es Teh Manis</span>
+                            <span className="font-mono text-xs text-muted-foreground">Rp6.000 / porsi</span>
+                        </div>
+                        <QuantityStepper
+                            value={portions}
+                            label="Es Teh Manis"
+                            onDecrement={() => setPortions((count) => Math.max(0, count - 1))}
+                            onIncrement={() => setPortions((count) => count + 1)}
+                        />
+                        <MoneyText
+                            value={6000 * portions}
+                            prefix={false}
+                            className="w-21 text-right text-ui font-semibold"
+                        />
+                    </div>
                 </Row>
             </Section>
 

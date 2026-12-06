@@ -14,7 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
-// Replica of frame 03.5 (close shift) in the cashier's back-office: open with `?persona=kasir`.
+// Replica of frame 03.5 (close shift) in the cashier's back-office: open with `?persona=cashier`.
 export default function ShiftClose() {
     return (
         <>
@@ -97,7 +97,7 @@ export default function ShiftClose() {
     );
 }
 
-ShiftClose.layout = { active: 'Shift' };
+ShiftClose.layout = { active: 'shifts' };
 
 function CardHeading({ children }: { children: ReactNode }) {
     return <h2 className="text-caption font-bold tracking-caps text-subtle-foreground uppercase">{children}</h2>;

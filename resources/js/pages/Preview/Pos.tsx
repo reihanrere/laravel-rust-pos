@@ -1,10 +1,10 @@
 import { Head, usePage } from '@inertiajs/react';
 
-import KasirLayout, { NoShiftBanner } from '@/layouts/kasir-layout';
+import PosLayout, { NoShiftBanner } from '@/layouts/pos-layout';
 
 // Replica of the POS shell (frames 01.1, 01.3): compare the top bar; `?shift=none` shows the locked state.
 // The catalog and cart are feature work, so the body is a placeholder.
-export default function Kasir() {
+export default function Pos() {
     const { shift } = usePage().props;
 
     return (
@@ -21,7 +21,7 @@ export default function Kasir() {
     );
 }
 
-Kasir.layout = KasirLayout;
+Pos.layout = PosLayout;
 
 function Placeholder({ className, children }: { className?: string; children: string }) {
     return (
