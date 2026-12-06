@@ -8,8 +8,8 @@ async fn the_component_preview_is_hidden_outside_local(app: Application) {
         "/_preview/options?q=beras",
         "/_preview/load-more",
         "/_preview/menu",
-        "/_preview/kasir",
-        "/_preview/dapur",
+        "/_preview/pos",
+        "/_preview/kitchen",
         "/_preview/login",
     ] {
         app.get(path).await.assert_not_found();

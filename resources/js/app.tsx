@@ -3,22 +3,22 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
-import KasirLayout from '@/layouts/kasir-layout';
+import PosLayout from '@/layouts/pos-layout';
 import KitchenLayout from '@/layouts/kitchen-layout';
 import { showFlashToast } from '@/lib/flash-toast';
 
 // One place decides each page's persistent layout from its name. A page can still set `Page.layout` to
-// use another layout, or `Page.layout = { active: 'Menu' }` to pass props to the one chosen here.
+// use another layout, or `Page.layout = { active: 'menu' }` to pass props to the one chosen here.
 function layoutFor(name: string) {
     if (name === 'Error') {
         return null;
     }
 
-    if (name.startsWith('Kasir/')) {
-        return KasirLayout;
+    if (name.startsWith('Pos/')) {
+        return PosLayout;
     }
 
-    if (name.startsWith('Dapur/')) {
+    if (name.startsWith('Kitchen/')) {
         return KitchenLayout;
     }
 

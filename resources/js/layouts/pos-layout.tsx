@@ -7,14 +7,16 @@ import { Button } from '@/components/ui/button';
 import { formatShortDate, formatTime, useClock } from '@/hooks/use-clock';
 import { focusRing } from '@/lib/focus';
 import { cn } from '@/lib/utils';
-import type { Shift } from '@/types';
+import type { Outlet, Shift } from '@/types';
 
 // Full-screen POS (`pos_topbar` in p_kasir.py, frames 01.1, 01.3): a 56px ink bar over the page, which owns
 // the rest of the viewport. Designed at 1440 but must fit a 1024px tablet: below `xl` the date, the
 // "· sejak 08:02" part of the shift chip and the Back-office label are hidden. On phones (below `sm`) the bar
 // also drops the outlet name, the clock and the cashier's name, so it never scrolls sideways.
-export default function KasirLayout({ children, title = 'Kasir' }: { children: ReactNode; title?: string }) {
-    const { activeOutlet, shift } = usePage().props;
+export default function PosLayout({ children, title = 'Kasir' }: { children: ReactNode; title?: string }) {
+    // POS routes bind their outlet in the URL; until login exists it wins over the demo `activeOutlet`.
+    const { activeOutlet, shift, outlet } = usePage<{ outlet?: Outlet }>().props;
+    const outletName = (outlet ?? activeOutlet)?.name;
     const now = useClock();
 
     return (
@@ -23,9 +25,9 @@ export default function KasirLayout({ children, title = 'Kasir' }: { children: R
                 <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                     <BrandMark tone="inverse" />
                     <span className="text-ui font-bold">{title}</span>
-                    {activeOutlet && (
+                    {outletName && (
                         <span className="truncate text-sm font-medium text-inverse-muted max-sm:hidden">
-                            {activeOutlet.name}
+                            {outletName}
                         </span>
                     )}
                 </div>

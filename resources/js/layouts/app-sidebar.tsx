@@ -17,7 +17,21 @@ import { visitWithQuery } from '@/lib/url-query';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types';
 
+export type NavId =
+    | 'pos'
+    | 'kitchen'
+    | 'orders'
+    | 'shifts'
+    | 'menu'
+    | 'recipes'
+    | 'stock'
+    | 'daily-summary'
+    | 'reports'
+    | 'audit-log'
+    | 'outlets';
+
 interface NavItem {
+    id: NavId;
     label: string;
     href: string;
     shortcut?: string;
@@ -28,43 +42,43 @@ const navigation: { group: string; items: NavItem[] }[] = [
     {
         group: 'Operasional',
         items: [
-            { label: 'Kasir', href: '/kasir', shortcut: 'F1' },
-            { label: 'Dapur', href: '/dapur' },
-            { label: 'Riwayat transaksi', href: '/riwayat' },
-            { label: 'Shift', href: '/shift' },
+            { id: 'pos', label: 'Kasir', href: '/pos', shortcut: 'F1' },
+            { id: 'kitchen', label: 'Dapur', href: '/kitchen' },
+            { id: 'orders', label: 'Riwayat transaksi', href: '/orders' },
+            { id: 'shifts', label: 'Shift', href: '/shifts' },
         ],
     },
     {
         group: 'Katalog',
         items: [
-            { label: 'Menu', href: '/menu' },
-            { label: 'Resep', href: '/resep' },
-            { label: 'Bahan & stok', href: '/stok' },
+            { id: 'menu', label: 'Menu', href: '/menu' },
+            { id: 'recipes', label: 'Resep', href: '/recipes' },
+            { id: 'stock', label: 'Bahan & stok', href: '/stock' },
         ],
     },
     {
         group: 'Laporan',
         items: [
-            { label: 'Ringkasan harian', href: '/ringkasan' },
-            { label: 'Laporan outlet', href: '/laporan' },
-            { label: 'Audit log', href: '/audit' },
+            { id: 'daily-summary', label: 'Ringkasan harian', href: '/daily-summary' },
+            { id: 'reports', label: 'Laporan outlet', href: '/reports' },
+            { id: 'audit-log', label: 'Audit log', href: '/audit-log' },
         ],
     },
-    { group: 'Pengaturan', items: [{ label: 'Outlet & staf', href: '/outlet' }] },
+    { group: 'Pengaturan', items: [{ id: 'outlets', label: 'Outlet & staf', href: '/outlets' }] },
 ];
 
 // Owners see everything; frame 03.5 shows the cashier's three items. The kitchen role only has its board.
-const allowedFor: Record<Role, string[] | null> = {
+const allowedFor: Record<Role, NavId[] | null> = {
     owner: null,
-    cashier: ['Kasir', 'Riwayat transaksi', 'Shift'],
-    kitchen: ['Dapur'],
+    cashier: ['pos', 'orders', 'shifts'],
+    kitchen: ['kitchen'],
 };
 
 const roleLabels: Record<Role, string> = { owner: 'Owner', cashier: 'Kasir', kitchen: 'Dapur' };
 
 // `UI.sidebar` (frames 04.1 owner, 03.5 cashier): 236px, brand + outlet switcher, grouped nav, user footer.
 // Shown from `lg` (1024px) up; below that `AppTopbar` opens the same content in a drawer.
-export function AppSidebar({ active }: { active?: string }) {
+export function AppSidebar({ active }: { active?: NavId }) {
     return (
         <aside className="sticky top-0 flex h-svh w-59 shrink-0 flex-col border-r border-border bg-sidebar max-lg:hidden">
             <SidebarContent active={active} />
@@ -74,7 +88,7 @@ export function AppSidebar({ active }: { active?: string }) {
 
 // Below `lg`: a 56px bar (menu button, brand, active outlet, avatar) whose button opens the sidebar as a
 // left drawer. The drawer closes on every Inertia navigation and when the window grows past `lg`.
-export function AppTopbar({ active }: { active?: string }) {
+export function AppTopbar({ active }: { active?: NavId }) {
     const { auth, activeOutlet } = usePage().props;
     const [open, setOpen] = useState(false);
 
@@ -126,7 +140,7 @@ export function AppTopbar({ active }: { active?: string }) {
 }
 
 // `active` names the nav item to highlight; without it the item whose href starts the current URL wins.
-function SidebarContent({ active }: { active?: string }) {
+function SidebarContent({ active }: { active?: NavId }) {
     const { url, props } = usePage();
     const { auth, outlets, activeOutlet } = props;
     const user = auth.user;
@@ -145,7 +159,7 @@ function SidebarContent({ active }: { active?: string }) {
 
             <nav aria-label="Navigasi utama" className="flex flex-1 flex-col overflow-y-auto px-2.5 pt-1 pb-2.5">
                 {navigation.map(({ group, items }) => {
-                    const visible = items.filter((item) => allowed === null || allowed.includes(item.label));
+                    const visible = items.filter((item) => allowed === null || allowed.includes(item.id));
 
                     if (visible.length === 0) {
                         return null;
@@ -157,7 +171,7 @@ function SidebarContent({ active }: { active?: string }) {
                                 {group}
                             </p>
                             {visible.map((item) => {
-                                const on = active ? active === item.label : path.startsWith(item.href);
+                                const on = active ? active === item.id : path.startsWith(item.href);
 
                                 return (
                                     <Link
