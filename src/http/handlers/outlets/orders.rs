@@ -1,0 +1,114 @@
+use crate::models::{Order, OrderItem, OrderStatus, Outlet, OutletMenuItem, Payment, PaymentMethod, PaymentStatus};
+use laravel::inertia::{Page, props};
+use laravel::model::create;
+use laravel::prelude::{Redirect, Valid, redirect};
+use laravel::str::Uuid;
+use laravel::validation::invalid;
+use laravel::{db, inertia, input};
+use std::collections::{HashMap, HashSet};
+
+#[input]
+#[validate(anyone)]
+pub struct StoreOrder {
+    #[validate(required)]
+    checkout_key: Uuid,
+    #[validate(bail, required, max_items(50))]
+    items: Vec<StoreOrderItem>,
+    #[validate(required, min_value(0))]
+    cash_received: i64,
+}
+
+#[laravel::input]
+pub struct StoreOrderItem {
+    #[validate(required)]
+    outlet_menu_item_id: Uuid,
+    #[validate(required, min_value(1), max_value(99))]
+    quantity: i32,
+}
+
+pub async fn store(outlet: Outlet, Valid(input): Valid<StoreOrder>) -> laravel::Result<Redirect> {
+    if let Some(order) = Order::first_where(Order::checkout_key.eq(input.checkout_key)).await? {
+        return Ok(redirect!(show, &order));
+    }
+
+    let ids: Vec<Uuid> = input.items.iter().map(|item| item.outlet_menu_item_id).collect();
+    let menu_items: HashMap<Uuid, OutletMenuItem> = outlet
+        .outlet_menu_items()
+        .filter(OutletMenuItem::is_active.eq(true))
+        .filter(OutletMenuItem::id.is_in(&ids))
+        .with(OutletMenuItem::menu_item)
+        .get()
+        .await?
+        .into_iter()
+        .map(|menu| (menu.id, menu))
+        .collect();
+
+    let mut seen = HashSet::new();
+    let mut total: i64 = 0;
+    for (index, item) in input.items.iter().enumerate() {
+        if !seen.insert(item.outlet_menu_item_id) {
+            invalid!(format!("items.{index}.outlet_menu_item_id") => "Menu ini sudah ada di pesanan.");
+        }
+        let Some(menu) = menu_items.get(&item.outlet_menu_item_id) else {
+            invalid!(format!("items.{index}.outlet_menu_item_id") => "Menu tidak tersedia di outlet ini.");
+        };
+        total += menu.price * i64::from(item.quantity);
+    }
+
+    if input.cash_received < total {
+        invalid!(cash_received => format!("Uang kurang Rp{}.", total - input.cash_received));
+    }
+
+    let saved = db::transaction(async |_| {
+        let order = create!(Order {
+            outlet: &outlet,
+            checkout_key: input.checkout_key,
+            status: OrderStatus::Paid,
+            total,
+        })
+        .await?;
+
+        for item in &input.items {
+            let menu = &menu_items[&item.outlet_menu_item_id];
+            create!(OrderItem {
+                order: &order,
+                outlet_menu_item: menu,
+                menu_name: &menu.menu_item.name,
+                unit_price: menu.price,
+                quantity: item.quantity,
+                subtotal: menu.price * i64::from(item.quantity),
+            })
+            .await?;
+        }
+
+        create!(Payment {
+            order: &order,
+            method: PaymentMethod::Cash,
+            status: PaymentStatus::Succeeded,
+            amount: total,
+            cash_received: input.cash_received,
+            change_amount: input.cash_received - total,
+            paid_at: laravel::now(),
+        })
+        .await?;
+
+        Ok(order)
+    })
+    .await;
+
+    match saved {
+        Ok(order) => Ok(redirect!(show, &order)),
+        Err(error) if db::is_unique_violation(&error) => {
+            let order = Order::query()
+                .filter(Order::checkout_key.eq(input.checkout_key))
+                .first_or_fail()
+                .await?;
+            Ok(redirect!(show, &order))
+        }
+        Err(error) => Err(error),
+    }
+}
+
+pub async fn show(order: Order) -> Page {
+    inertia::render("Pos/Receipt", props! { order })
+}

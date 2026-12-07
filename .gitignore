@@ -17,3 +17,5 @@
 /.cargo/config.local.toml
 
 /personal-docs
+# Local learning file, not part of the app
+src/http/handlers/examples.rs
