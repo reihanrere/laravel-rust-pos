@@ -163,3 +163,38 @@ async fn the_receipt_shows_items_and_payment(app: Application) -> laravel::Resul
 
     Ok(())
 }
+
+#[laravel::test]
+async fn order_numbers_count_up_per_outlet_and_ignore_retries(app: Application) -> laravel::Result<()> {
+    let dago = Outlet::factory().create().await?;
+    let kemang = Outlet::factory().create().await?;
+    let dago_rice = create!(OutletMenuItem::factory() { outlet: &dago, price: 28_000 }).await?;
+    let kemang_rice = create!(OutletMenuItem::factory() { outlet: &kemang, price: 28_000 }).await?;
+
+    // The second request repeats the first key, as a cashier's retry would.
+    for (outlet, menu, key) in [
+        (&dago, &dago_rice, "7f3c2a91-0000-4000-8000-000000000001"),
+        (&dago, &dago_rice, "7f3c2a91-0000-4000-8000-000000000001"),
+        (&dago, &dago_rice, "7f3c2a91-0000-4000-8000-000000000002"),
+        (&kemang, &kemang_rice, "7f3c2a91-0000-4000-8000-000000000003"),
+    ] {
+        app.post(format!("/outlets/{}/orders", outlet.id))
+            .json(json!({
+                "checkout_key": key,
+                "items": [{ "outlet_menu_item_id": menu.id, "quantity": 1 }],
+                "cash_received": 30_000,
+            }))
+            .await
+            .assert_redirect();
+    }
+
+    app.assert_database_count("orders", 3).await;
+    for (outlet, number) in [(&dago, 1), (&dago, 2), (&kemang, 1)] {
+        app.assert_database_has("orders", json!({ "outlet_id": outlet.id, "number": number }))
+            .await;
+    }
+    app.assert_database_has("outlets", json!({ "id": dago.id, "last_order_number": 2 }))
+        .await;
+
+    Ok(())
+}

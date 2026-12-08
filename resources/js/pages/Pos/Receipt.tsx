@@ -7,6 +7,7 @@ import { MoneyText } from '@/components/money-text';
 import { ReceiptPaper } from '@/components/receipt-paper';
 import { Kbd } from '@/components/ui/kbd';
 import { useEffect, useRef } from 'react';
+import { formatOrderNumber } from '@/lib/order-number';
 
 interface Props {
     order: {
@@ -14,7 +15,8 @@ interface Props {
         outlet_id: string;
         total: number;
         status: 'pending' | 'paid' | 'cancelled';
-        outlet: { name: string };
+        number: number;
+        outlet: { name: string; code: string };
         order_items: { id: string; menu_name: string; unit_price: number; quantity: number; subtotal: number }[];
         payments: {
             status: 'pending' | 'succeeded' | 'failed';
@@ -66,8 +68,9 @@ export default function Receipt({ order }: Props) {
                     </span>
                     <h1 className="text-display font-bold">Pembayaran berhasil</h1>
                     <p className="text-ui leading-[1.55] text-subtle-foreground">
-                        Order tersimpan bersama detail dan pembayarannya. Struk ini punya alamat tetap: reload atau buka
-                        ulang tetap menampilkan struk yang sama.
+                        Order {formatOrderNumber(order.outlet.code, order.number)} tersimpan bersama detail dan
+                        pembayarannya. Struk ini punya alamat tetap: reload atau buka ulang tetap menampilkan struk yang
+                        sama.
                     </p>
                     <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
                         <div className="flex items-center justify-between text-sm">
@@ -113,7 +116,8 @@ export default function Receipt({ order }: Props) {
                     </div>
                 </div>
                 <ReceiptPaper
-                    orderId={order.id}
+                    code={order.outlet.code}
+                    number={order.number}
                     outletName={order.outlet.name}
                     paidAt={payment?.paid_at ?? null}
                     items={order.order_items}

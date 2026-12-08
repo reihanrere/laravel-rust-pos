@@ -2,12 +2,15 @@ use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::OutletMenuItem;
+use crate::models::{Order, OutletMenuItem};
 
 #[model]
 pub struct Outlet {
     pub id: Uuid,
     pub name: String,
+    pub code: String,
+    pub last_order_number: i64,
+
     #[serde(skip)]
     pub created_at: Timestamp,
     #[serde(skip)]
@@ -15,6 +18,9 @@ pub struct Outlet {
 
     #[has_many]
     pub outlet_menu_items: HasMany<OutletMenuItem>,
+
+    #[has_many]
+    pub orders: HasMany<Order>,
 }
 
 #[factory(Outlet)]
@@ -22,6 +28,10 @@ pub struct OutletFactory;
 
 impl OutletFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Outlet> {
-        create!(Outlet { name: fake.company() })
+        create!(Outlet {
+            name: fake.company(),
+            code: "DGO",
+            last_order_number: 0
+        })
     }
 }

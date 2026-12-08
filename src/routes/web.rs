@@ -6,7 +6,7 @@ use crate::http::handlers::outlets;
 
 pub fn routes(route: &mut Router) {
     resource!(outlets::menu_items::{index});
-    resource!(outlets::orders::{store, show}).shallow();
+    resource!(outlets::orders::{index, store, show}).shallow();
 
     route
         .fallback(async || laravel::abort(404))
