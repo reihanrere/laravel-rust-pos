@@ -7,25 +7,27 @@ import { Button } from '@/components/ui/button';
 import { formatShortDate, formatTime, useClock } from '@/hooks/use-clock';
 import { focusRing } from '@/lib/focus';
 import { cn } from '@/lib/utils';
-import type { Shift } from '@/types';
+import type { Outlet, Shift } from '@/types';
 
 // Full-screen POS (`pos_topbar` in p_kasir.py, frames 01.1, 01.3): a 56px ink bar over the page, which owns
 // the rest of the viewport. Designed at 1440 but must fit a 1024px tablet: below `xl` the date, the
 // "· sejak 08:02" part of the shift chip and the Back-office label are hidden. On phones (below `sm`) the bar
 // also drops the outlet name, the clock and the cashier's name, so it never scrolls sideways.
-export default function KasirLayout({ children, title = 'Kasir' }: { children: ReactNode; title?: string }) {
-    const { activeOutlet, shift } = usePage().props;
+export default function PosLayout({ children, title = 'Kasir' }: { children: ReactNode; title?: string }) {
+    // POS routes bind their outlet in the URL; until login exists it wins over the demo `activeOutlet`.
+    const { activeOutlet, shift, outlet } = usePage<{ outlet?: Outlet }>().props;
+    const outletName = (outlet ?? activeOutlet)?.name;
     const now = useClock();
 
     return (
-        <div className="flex h-svh flex-col bg-background text-foreground">
-            <header className="flex h-14 shrink-0 items-center justify-between gap-2 bg-inverse px-3 text-inverse-foreground sm:gap-4 sm:px-5">
+        <div className="flex h-svh flex-col bg-background text-foreground print:block print:h-auto">
+            <header className="flex h-14 shrink-0 items-center justify-between gap-2 bg-inverse px-3 text-inverse-foreground sm:gap-4 sm:px-5 print:hidden">
                 <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                     <BrandMark tone="inverse" />
                     <span className="text-ui font-bold">{title}</span>
-                    {activeOutlet && (
+                    {outletName && (
                         <span className="truncate text-sm font-medium text-inverse-muted max-sm:hidden">
-                            {activeOutlet.name}
+                            {outletName}
                         </span>
                     )}
                 </div>
@@ -55,7 +57,7 @@ export default function KasirLayout({ children, title = 'Kasir' }: { children: R
                     </Link>
                 </div>
             </header>
-            <main className="flex min-h-0 flex-1 flex-col">{children}</main>
+            <main className="flex min-h-0 flex-1 flex-col print:block">{children}</main>
         </div>
     );
 }

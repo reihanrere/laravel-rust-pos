@@ -28,7 +28,7 @@ impl inertia::Middleware for HandleInertiaRequests {
 }
 
 /// Stand-in user, outlets and shift for local development until authentication exists.
-/// `?persona=kasir` switches to the cashier, `?shift=none` closes the shift and `?outlet=demo-kemang`
+/// `?persona=cashier` switches to the cashier, `?shift=none` closes the shift and `?outlet=demo-kemang`
 /// makes Kemang the active outlet (what the sidebar's outlet switcher sends).
 #[laravel::query]
 struct DemoPersona {
@@ -42,7 +42,7 @@ struct DemoPersona {
 
 impl DemoPersona {
     fn is_cashier(&self) -> bool {
-        self.persona == "kasir"
+        self.persona == "cashier"
     }
 
     fn user(&self) -> Value {
