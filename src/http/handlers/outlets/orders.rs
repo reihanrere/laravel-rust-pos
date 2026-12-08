@@ -4,6 +4,7 @@ use laravel::inertia::{Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::{Redirect, Valid, redirect};
 use laravel::str::Uuid;
+use laravel::time::{Timestamp, civil::Date};
 use laravel::validation::invalid;
 use laravel::{db, inertia, input};
 use serde::Serialize;
@@ -16,8 +17,38 @@ pub struct StatusStat {
     total: i64,
 }
 
-async fn status_stat(outlet: &Outlet, status: OrderStatus) -> laravel::Result<StatusStat> {
-    let orders = || outlet.orders().filter(Order::status.eq(status));
+// Outlets have no timezone column yet, and every branch is in WIB.
+const OUTLET_TIMEZONE: &str = "Asia/Jakarta";
+
+type Period = Option<(Timestamp, Timestamp)>;
+
+fn day_period(date: Date) -> laravel::Result<(Timestamp, Timestamp)> {
+    let start = date.in_tz(OUTLET_TIMEZONE)?;
+    let end = date.tomorrow()?.in_tz(OUTLET_TIMEZONE)?;
+
+    Ok((start.timestamp(), end.timestamp()))
+}
+
+// Accepts "142", "0142" or "DGO-0142". Anything else matches no order.
+fn searched_number(search: &str) -> i64 {
+    search
+        .rsplit(['-', '#'])
+        .next()
+        .and_then(|digits| digits.trim().parse().ok())
+        .unwrap_or(0)
+}
+
+async fn status_stat(outlet: &Outlet, status: OrderStatus, period: Period) -> laravel::Result<StatusStat> {
+    let orders = || {
+        outlet
+            .orders()
+            .filter(Order::status.eq(status))
+            .when_some(period, |query, (start, end)| {
+                query
+                    .filter(Order::created_at.ge(start))
+                    .filter(Order::created_at.lt(end))
+            })
+    };
 
     Ok(StatusStat {
         count: orders().count().await?,
@@ -29,13 +60,24 @@ async fn status_stat(outlet: &Outlet, status: OrderStatus) -> laravel::Result<St
 #[derive(Serialize)]
 pub struct OrderFilters {
     status: Option<OrderStatus>,
+    date: Option<Date>,
+    q: Option<String>,
     #[default = 1]
     #[validate(min_value(1))]
     page: u32,
 }
 pub async fn index(outlet: Outlet, Query(filters): Query<OrderFilters>) -> laravel::Result<Page> {
+    let period = filters.date.map(day_period).transpose()?;
+    let number = filters.q.as_deref().map(searched_number);
+
     let orders = outlet
         .orders()
+        .when_some(period, |query, (start, end)| {
+            query
+                .filter(Order::created_at.ge(start))
+                .filter(Order::created_at.lt(end))
+        })
+        .when_some(number, |query, number| query.filter(Order::number.eq(number)))
         .when_some(filters.status, |query, status| query.filter(Order::status.eq(status)))
         .latest(Order::created_at)
         .with(Order::order_items)
@@ -43,9 +85,9 @@ pub async fn index(outlet: Outlet, Query(filters): Query<OrderFilters>) -> larav
         .await?
         .with_query_string();
 
-    let paid = status_stat(&outlet, OrderStatus::Paid).await?;
-    let pending = status_stat(&outlet, OrderStatus::Pending).await?;
-    let cancelled = status_stat(&outlet, OrderStatus::Cancelled).await?;
+    let paid = status_stat(&outlet, OrderStatus::Paid, period).await?;
+    let pending = status_stat(&outlet, OrderStatus::Pending, period).await?;
+    let cancelled = status_stat(&outlet, OrderStatus::Cancelled, period).await?;
     let average_paid = paid.total.checked_div(paid.count as i64).unwrap_or(0);
     let stats = json!({ "paid": paid, "pending": pending, "cancelled": cancelled, "average_paid": average_paid });
 

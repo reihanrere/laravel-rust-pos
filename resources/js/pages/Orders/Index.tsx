@@ -55,7 +55,10 @@ const statusOptions = [
 
 export default function Index({ outlet, orders, stats }: Props) {
     const { url } = usePage();
-    const filtered = readQuery(url).has('status');
+    const query = readQuery(url);
+    const date = query.get('date') ?? '';
+    const filtered = ['q', 'date', 'status'].some((param) => query.has(param));
+    const resetFilters = () => visitWithQuery(url, { q: null, date: null, status: null });
     const cards = [
         statusCard('Lunas', 'bg-success', stats.paid),
         statusCard('Menunggu', 'bg-warning', stats.pending),
@@ -64,7 +67,7 @@ export default function Index({ outlet, orders, stats }: Props) {
             label: 'Rata-rata order lunas',
             color: 'bg-foreground',
             value: formatRupiah(stats.average_paid),
-            sub: 'semua waktu',
+            sub: date ? 'tanggal terpilih' : 'semua waktu',
             mono: false,
         },
     ];
@@ -130,16 +133,36 @@ export default function Index({ outlet, orders, stats }: Props) {
                     </div>
                 ))}
             </div>
-            <FilterBar>
+            <FilterBar
+                search={{ placeholder: 'Cari no. order' }}
+                right={
+                    filtered && (
+                        <Button variant="ghost" size="sm" onClick={resetFilters}>
+                            Reset filter
+                        </Button>
+                    )
+                }
+            >
+                <label className="flex h-8.5 items-center gap-1.5 rounded-lg border border-input bg-card px-3 text-label">
+                    <span className="font-medium text-muted-foreground">Tanggal</span>
+                    <input
+                        type="date"
+                        value={date}
+                        onChange={(event) => visitWithQuery(url, { date: event.target.value })}
+                        className="bg-transparent font-semibold outline-none"
+                    />
+                </label>
                 <FilterChip label="Status" param="status" options={statusOptions} />
             </FilterBar>
             {orders.data.length === 0 ? (
                 <EmptyState
                     title={filtered ? 'Tidak ada order yang cocok' : 'Belum ada order'}
-                    description={filtered ? 'Coba ganti filter status.' : 'Order muncul di sini setelah checkout.'}
+                    description={
+                        filtered ? 'Coba ubah nomor, tanggal, atau status.' : 'Order muncul di sini setelah checkout.'
+                    }
                     action={
                         filtered && (
-                            <Button variant="secondary" size="sm" onClick={() => visitWithQuery(url, { status: null })}>
+                            <Button variant="secondary" size="sm" onClick={resetFilters}>
                                 Reset filter
                             </Button>
                         )
