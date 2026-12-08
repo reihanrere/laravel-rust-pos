@@ -2,7 +2,7 @@ use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::OutletMenuItem;
+use crate::models::{Order, OutletMenuItem};
 
 #[model]
 pub struct Outlet {
@@ -18,6 +18,9 @@ pub struct Outlet {
 
     #[has_many]
     pub outlet_menu_items: HasMany<OutletMenuItem>,
+
+    #[has_many]
+    pub orders: HasMany<Order>,
 }
 
 #[factory(Outlet)]

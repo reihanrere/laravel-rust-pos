@@ -1,12 +1,35 @@
 use crate::models::{Order, OrderItem, OrderStatus, Outlet, OutletMenuItem, Payment, PaymentMethod, PaymentStatus};
+use laravel::http::Query;
 use laravel::inertia::{Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::{Redirect, Valid, redirect};
 use laravel::str::Uuid;
 use laravel::validation::invalid;
 use laravel::{db, inertia, input};
+use serde::Serialize;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
+
+#[laravel::query]
+#[derive(Serialize)]
+pub struct OrderFilters {
+    status: Option<OrderStatus>,
+    #[default = 1]
+    #[validate(min_value(1))]
+    page: u32,
+}
+pub async fn index(outlet: Outlet, Query(filters): Query<OrderFilters>) -> laravel::Result<Page> {
+    let orders = outlet
+        .orders()
+        .when_some(filters.status, |query, status| query.filter(Order::status.eq(status)))
+        .latest(Order::created_at)
+        .with(Order::order_items)
+        .paginate(10)
+        .await?
+        .with_query_string();
+
+    Ok(inertia::render("Orders/Index", props! { outlet, orders, filters }))
+}
 
 #[input]
 #[validate(anyone)]

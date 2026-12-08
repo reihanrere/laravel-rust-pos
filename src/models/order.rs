@@ -24,7 +24,6 @@ pub struct Order {
     #[default]
     pub status: OrderStatus,
     pub total: i64,
-    #[serde(skip)]
     pub created_at: Timestamp,
     #[serde(skip)]
     pub updated_at: Timestamp,
