@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 import { formatThousands } from '@/lib/money';
 import { cn } from '@/lib/utils';
+import { formatOrderNumber } from '@/lib/order-number';
 
 export interface ReceiptPaperItem {
     id: string;
@@ -12,7 +13,8 @@ export interface ReceiptPaperItem {
 }
 
 interface ReceiptPaperProps {
-    orderId: string;
+    code: string;
+    number: number;
     outletName: string;
     paidAt: string | null;
     items: ReceiptPaperItem[];
@@ -24,7 +26,8 @@ interface ReceiptPaperProps {
 
 // The printed receipt (`receipt()` in p_kasir.py, frames 01.7 and 02.2).
 export function ReceiptPaper({
-    orderId,
+    code,
+    number,
     outletName,
     paidAt,
     items,
@@ -74,7 +77,7 @@ export function ReceiptPaper({
                 <div className="flex flex-col items-center gap-2 text-center">
                     <span className="font-bold">LUNAS · TUNAI</span>
                     <span className="text-caption text-muted-foreground">Terima kasih, sampai jumpa lagi</span>
-                    <span className="text-micro text-faint-foreground">ref {orderId.slice(0, 8)}</span>
+                    <span className="text-micro text-faint-foreground">{formatOrderNumber(code, number)}</span>
                 </div>
             </div>
             <div aria-hidden className="h-1.5 bg-card print:hidden" style={tearEdge} />

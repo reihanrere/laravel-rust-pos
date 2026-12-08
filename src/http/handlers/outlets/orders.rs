@@ -1,6 +1,6 @@
 use crate::models::{Order, OrderItem, OrderStatus, Outlet, OutletMenuItem, Payment, PaymentMethod, PaymentStatus};
 use laravel::inertia::{Page, props};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::prelude::{Redirect, Valid, redirect};
 use laravel::str::Uuid;
 use laravel::validation::invalid;
@@ -61,11 +61,19 @@ pub async fn store(outlet: Outlet, Valid(input): Valid<StoreOrder>) -> laravel::
     }
 
     let saved = db::transaction(async |_| {
+        let mut locked = Outlet::query()
+            .filter(Outlet::id.eq(outlet.id))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        update!(locked { last_order_number += 1 }).await?;
+
         let order = create!(Order {
             outlet: &outlet,
             checkout_key: input.checkout_key,
             status: OrderStatus::Paid,
             total,
+            number: locked.last_order_number
         })
         .await?;
 

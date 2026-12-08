@@ -8,6 +8,9 @@ use crate::models::OutletMenuItem;
 pub struct Outlet {
     pub id: Uuid,
     pub name: String,
+    pub code: String,
+    pub last_order_number: i64,
+
     #[serde(skip)]
     pub created_at: Timestamp,
     #[serde(skip)]
@@ -22,6 +25,10 @@ pub struct OutletFactory;
 
 impl OutletFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Outlet> {
-        create!(Outlet { name: fake.company() })
+        create!(Outlet {
+            name: fake.company(),
+            code: "DGO",
+            last_order_number: 0
+        })
     }
 }

@@ -20,6 +20,7 @@ pub struct Order {
     pub outlet_id: Uuid,
     pub shift_id: Option<Uuid>,
     pub checkout_key: Uuid,
+    pub number: i64,
     #[default]
     pub status: OrderStatus,
     pub total: i64,
@@ -47,6 +48,7 @@ impl OrderFactory {
             outlet: Outlet::factory(),
             checkout_key: fake.uuid(),
             total: fake.number(10_000..=500_000),
+            number: fake.number(1..=1_000_000),
         })
     }
 
