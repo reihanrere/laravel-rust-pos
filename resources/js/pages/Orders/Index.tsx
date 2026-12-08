@@ -1,4 +1,6 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
+import { Head, usePage } from '@inertiajs/react';
+import { ChevronRightIcon, RefreshCwIcon, XIcon } from 'lucide-react';
 
 import { DataTable, type DataTableColumn } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
@@ -9,20 +11,14 @@ import { Badge } from '@/components/ui/badge';
 import { formatShortDate, formatTime } from '@/hooks/use-clock';
 import { formatOrderNumber } from '@/lib/order-number';
 import type { Paginator } from '@/types';
+import { OrderDetailSheet, type OrderDetail } from '@/components/order-detail-sheet';
+import { orderStatusBadges } from '@/lib/order-status';
+import { focusRing } from '@/lib/focus';
 import { readQuery, visitWithQuery } from '@/lib/url-query';
 import { FilterBar, FilterChip } from '@/components/filter-bar';
 import { Button } from '@/components/ui/button';
 import { formatRupiah } from '@/lib/money';
 import { cn } from '@/lib/utils';
-
-interface OrderRow {
-    id: string;
-    number: number;
-    status: 'pending' | 'paid' | 'cancelled';
-    total: number;
-    created_at: string;
-    order_items: { menu_name: string }[];
-}
 
 interface StatusStat {
     count: number;
@@ -31,7 +27,7 @@ interface StatusStat {
 
 interface Props {
     outlet: { name: string; code: string };
-    orders: Paginator<OrderRow>;
+    orders: Paginator<OrderDetail>;
     stats: {
         paid: StatusStat;
         pending: StatusStat;
@@ -39,12 +35,6 @@ interface Props {
         average_paid: number;
     };
 }
-
-const statusBadges = {
-    paid: { label: 'Lunas', tone: 'ok' },
-    pending: { label: 'Menunggu', tone: 'warn' },
-    cancelled: { label: 'Dibatalkan', tone: 'muted' },
-} as const;
 
 const statusOptions = [
     { value: '', label: 'Semua' },
@@ -55,6 +45,7 @@ const statusOptions = [
 
 export default function Index({ outlet, orders, stats }: Props) {
     const { url } = usePage();
+    const [selected, setSelected] = useState<OrderDetail | null>(null);
     const query = readQuery(url);
     const date = query.get('date') ?? '';
     const filtered = ['q', 'date', 'status'].some((param) => query.has(param));
@@ -71,15 +62,19 @@ export default function Index({ outlet, orders, stats }: Props) {
             mono: false,
         },
     ];
-    const columns: DataTableColumn<OrderRow>[] = [
+    const columns: DataTableColumn<OrderDetail>[] = [
         {
             key: 'number',
             header: 'No. order',
             width: 130,
             cell: (order) => (
-                <Link href={`/orders/${order.id}`} className="font-mono font-semibold hover:underline">
+                <button
+                    type="button"
+                    onClick={() => setSelected(order)}
+                    className={cn('rounded-xs font-mono font-semibold hover:underline', focusRing)}
+                >
                     {formatOrderNumber(outlet.code, order.number)}
-                </Link>
+                </button>
             ),
         },
         {
@@ -97,7 +92,11 @@ export default function Index({ outlet, orders, stats }: Props) {
             key: 'status',
             header: 'Status',
             width: 120,
-            cell: (order) => <Badge tone={statusBadges[order.status].tone}>{statusBadges[order.status].label}</Badge>,
+            cell: (order) => (
+                <Badge tone={orderStatusBadges[order.status].tone} dot>
+                    {orderStatusBadges[order.status].label}
+                </Badge>
+            ),
         },
         {
             key: 'total',
@@ -136,22 +135,43 @@ export default function Index({ outlet, orders, stats }: Props) {
             <FilterBar
                 search={{ placeholder: 'Cari no. order' }}
                 right={
-                    filtered && (
-                        <Button variant="ghost" size="sm" onClick={resetFilters}>
-                            Reset filter
-                        </Button>
-                    )
+                    <Button variant="ghost" size="sm" onClick={resetFilters}>
+                        <RefreshCwIcon />
+                        Reset filter
+                    </Button>
                 }
             >
-                <label className="flex h-8.5 items-center gap-1.5 rounded-lg border border-input bg-card px-3 text-label">
-                    <span className="font-medium text-muted-foreground">Tanggal</span>
+                <div
+                    className={cn(
+                        'flex h-8.5 items-center gap-1.5 rounded-lg border px-3 text-label',
+                        date ? 'border-primary bg-primary-muted' : 'border-input bg-card',
+                    )}
+                >
+                    <label htmlFor="order-date" className="font-medium text-muted-foreground">
+                        Tanggal
+                    </label>
                     <input
+                        id="order-date"
                         type="date"
                         value={date}
                         onChange={(event) => visitWithQuery(url, { date: event.target.value })}
-                        className="bg-transparent font-semibold outline-none"
+                        className={cn(
+                            'rounded-xs bg-transparent font-semibold',
+                            date && 'text-primary-strong',
+                            focusRing,
+                        )}
                     />
-                </label>
+                    {date && (
+                        <button
+                            type="button"
+                            aria-label="Hapus filter Tanggal"
+                            onClick={() => visitWithQuery(url, { date: null })}
+                            className={cn('rounded-xs text-primary-strong', focusRing)}
+                        >
+                            <XIcon className="size-3.5" />
+                        </button>
+                    )}
+                </div>
                 <FilterChip label="Status" param="status" options={statusOptions} />
             </FilterBar>
             {orders.data.length === 0 ? (
@@ -170,10 +190,25 @@ export default function Index({ outlet, orders, stats }: Props) {
                 />
             ) : (
                 <>
-                    <DataTable columns={columns} rows={orders.data} getRowId={(order) => order.id} />
+                    <DataTable
+                        columns={columns}
+                        rows={orders.data}
+                        getRowId={(order) => order.id}
+                        rowActions={(order) => (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={`Detail order ${formatOrderNumber(outlet.code, order.number)}`}
+                                onClick={() => setSelected(order)}
+                            >
+                                <ChevronRightIcon />
+                            </Button>
+                        )}
+                    />
                     <TablePagination paginator={orders} perPageOptions={[10]} />
                 </>
             )}
+            <OrderDetailSheet order={selected} outletCode={outlet.code} onClose={() => setSelected(null)} />
         </>
     );
 }
@@ -182,7 +217,7 @@ function statusCard(label: string, color: string, { count, total }: StatusStat) 
     return { label, color, value: String(count), sub: formatRupiah(total), mono: true };
 }
 
-function summarizeItems([first, ...rest]: OrderRow['order_items']): string {
+function summarizeItems([first, ...rest]: OrderDetail['order_items']): string {
     if (!first) {
         return '-';
     }

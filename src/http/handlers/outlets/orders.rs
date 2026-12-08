@@ -80,7 +80,7 @@ pub async fn index(outlet: Outlet, Query(filters): Query<OrderFilters>) -> larav
         .when_some(number, |query, number| query.filter(Order::number.eq(number)))
         .when_some(filters.status, |query, status| query.filter(Order::status.eq(status)))
         .latest(Order::created_at)
-        .with(Order::order_items)
+        .with((Order::order_items, Order::payments))
         .paginate(10)
         .await?
         .with_query_string();

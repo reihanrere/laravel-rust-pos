@@ -14,7 +14,8 @@ async fn history_lists_only_the_outlets_orders(app: Application) -> laravel::Res
         .assert_inertia()
         .component("Orders/Index")
         .has_count("orders.data", 1)
-        .equals("orders.data.0.number", order.number);
+        .equals("orders.data.0.number", order.number)
+        .has_count("orders.data.0.payments", 0);
 
     Ok(())
 }
