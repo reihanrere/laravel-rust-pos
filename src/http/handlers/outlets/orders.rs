@@ -5,6 +5,7 @@ use laravel::prelude::{Redirect, Valid, redirect};
 use laravel::str::Uuid;
 use laravel::validation::invalid;
 use laravel::{db, inertia, input};
+use serde_json::json;
 use std::collections::{HashMap, HashSet};
 
 #[input]
@@ -97,7 +98,10 @@ pub async fn store(outlet: Outlet, Valid(input): Valid<StoreOrder>) -> laravel::
     .await;
 
     match saved {
-        Ok(order) => Ok(redirect!(show, &order)),
+        Ok(order) => {
+            inertia::flash("toast", json!({ "type": "success", "title": "Pembayaran berhasil" }))?;
+            Ok(redirect!(show, &order))
+        }
         Err(error) if db::is_unique_violation(&error) => {
             let order = Order::query()
                 .filter(Order::checkout_key.eq(input.checkout_key))
@@ -109,6 +113,8 @@ pub async fn store(outlet: Outlet, Valid(input): Valid<StoreOrder>) -> laravel::
     }
 }
 
-pub async fn show(order: Order) -> Page {
-    inertia::render("Pos/Receipt", props! { order })
+pub async fn show(mut order: Order) -> laravel::Result<Page> {
+    order.load((Order::outlet, Order::order_items, Order::payments)).await?;
+
+    Ok(inertia::render("Pos/Receipt", props! { order }))
 }

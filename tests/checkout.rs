@@ -122,3 +122,44 @@ async fn an_empty_cart_is_rejected(app: Application) -> laravel::Result<()> {
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_successful_checkout_flashes_a_toast(app: Application) -> laravel::Result<()> {
+    let outlet = Outlet::factory().create().await?;
+    let rice = create!(OutletMenuItem::factory() { outlet: &outlet, price: 28_000 }).await?;
+
+    app.post(format!("/outlets/{}/orders", outlet.id))
+        .json(json!({
+            "checkout_key": "7f3c2a91-0000-4000-8000-00000000e04b",
+            "items": [{ "outlet_menu_item_id": rice.id, "quantity": 1 }],
+            "cash_received": 30_000,
+        }))
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .component("Pos/Receipt")
+        .flash("toast.title", "Pembayaran berhasil");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_receipt_shows_items_and_payment(app: Application) -> laravel::Result<()> {
+    let outlet = Outlet::factory().create().await?;
+    let rice = create!(OutletMenuItem::factory() { outlet: &outlet, price: 28_000 }).await?;
+
+    app.post(format!("/outlets/{}/orders", outlet.id))
+        .json(json!({
+            "checkout_key": "7f3c2a91-0000-4000-8000-00000000e04b",
+            "items": [{ "outlet_menu_item_id": rice.id, "quantity": 1 }],
+            "cash_received": 30_000,
+        }))
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .equals("order.outlet.name", outlet.name.clone())
+        .has_count("order.order_items", 1)
+        .equals("order.payments.0.change_amount", 2_000);
+
+    Ok(())
+}
