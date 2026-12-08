@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 
 import { DataTable, type DataTableColumn } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
@@ -9,6 +9,9 @@ import { Badge } from '@/components/ui/badge';
 import { formatShortDate, formatTime } from '@/hooks/use-clock';
 import { formatOrderNumber } from '@/lib/order-number';
 import type { Paginator } from '@/types';
+import { readQuery, visitWithQuery } from '@/lib/url-query';
+import { FilterBar, FilterChip } from '@/components/filter-bar';
+import { Button } from '@/components/ui/button';
 
 interface OrderRow {
     id: string;
@@ -30,7 +33,16 @@ const statusBadges = {
     cancelled: { label: 'Dibatalkan', tone: 'muted' },
 } as const;
 
+const statusOptions = [
+    { value: '', label: 'Semua' },
+    { value: 'paid', label: 'Lunas' },
+    { value: 'pending', label: 'Menunggu' },
+    { value: 'cancelled', label: 'Dibatalkan' },
+];
+
 export default function Index({ outlet, orders }: Props) {
+    const { url } = usePage();
+    const filtered = readQuery(url).has('status');
     const columns: DataTableColumn<OrderRow>[] = [
         {
             key: 'number',
@@ -75,8 +87,21 @@ export default function Index({ outlet, orders }: Props) {
                 title="Riwayat transaksi"
                 subtitle={`Semua order ${outlet.name}. Order lunas tidak bisa diubah; struk selalu bisa dibuka ulang.`}
             />
+            <FilterBar>
+                <FilterChip label="Status" param="status" options={statusOptions} />
+            </FilterBar>
             {orders.data.length === 0 ? (
-                <EmptyState title="Belum ada order" description="Order muncul di sini setelah checkout." />
+                <EmptyState
+                    title={filtered ? 'Tidak ada order yang cocok' : 'Belum ada order'}
+                    description={filtered ? 'Coba ganti filter status.' : 'Order muncul di sini setelah checkout.'}
+                    action={
+                        filtered && (
+                            <Button variant="secondary" size="sm" onClick={() => visitWithQuery(url, { status: null })}>
+                                Reset filter
+                            </Button>
+                        )
+                    }
+                />
             ) : (
                 <>
                     <DataTable columns={columns} rows={orders.data} getRowId={(order) => order.id} />

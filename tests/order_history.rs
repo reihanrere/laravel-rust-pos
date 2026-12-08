@@ -17,3 +17,18 @@ async fn history_lists_only_the_outlets_orders(app: Application) -> laravel::Res
 
     Ok(())
 }
+
+#[laravel::test]
+async fn history_filters_by_status(app: Application) -> laravel::Result<()> {
+    let outlet = Outlet::factory().create().await?;
+    create!(Order::factory().paid() { outlet: &outlet }).await?;
+    create!(Order::factory().cancelled() { outlet: &outlet }).await?;
+
+    app.get(format!("/outlets/{}/orders?status=cancelled", outlet.id))
+        .await
+        .assert_inertia()
+        .has_count("orders.data", 1)
+        .equals("orders.data.0.status", "cancelled");
+
+    Ok(())
+}
