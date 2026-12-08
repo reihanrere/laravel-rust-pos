@@ -12,6 +12,8 @@ import type { Paginator } from '@/types';
 import { readQuery, visitWithQuery } from '@/lib/url-query';
 import { FilterBar, FilterChip } from '@/components/filter-bar';
 import { Button } from '@/components/ui/button';
+import { formatRupiah } from '@/lib/money';
+import { cn } from '@/lib/utils';
 
 interface OrderRow {
     id: string;
@@ -22,9 +24,20 @@ interface OrderRow {
     order_items: { menu_name: string }[];
 }
 
+interface StatusStat {
+    count: number;
+    total: number;
+}
+
 interface Props {
     outlet: { name: string; code: string };
     orders: Paginator<OrderRow>;
+    stats: {
+        paid: StatusStat;
+        pending: StatusStat;
+        cancelled: StatusStat;
+        average_paid: number;
+    };
 }
 
 const statusBadges = {
@@ -40,9 +53,21 @@ const statusOptions = [
     { value: 'cancelled', label: 'Dibatalkan' },
 ];
 
-export default function Index({ outlet, orders }: Props) {
+export default function Index({ outlet, orders, stats }: Props) {
     const { url } = usePage();
     const filtered = readQuery(url).has('status');
+    const cards = [
+        statusCard('Lunas', 'bg-success', stats.paid),
+        statusCard('Menunggu', 'bg-warning', stats.pending),
+        statusCard('Dibatalkan', 'bg-muted-foreground', stats.cancelled),
+        {
+            label: 'Rata-rata order lunas',
+            color: 'bg-foreground',
+            value: formatRupiah(stats.average_paid),
+            sub: 'semua waktu',
+            mono: false,
+        },
+    ];
     const columns: DataTableColumn<OrderRow>[] = [
         {
             key: 'number',
@@ -87,6 +112,24 @@ export default function Index({ outlet, orders }: Props) {
                 title="Riwayat transaksi"
                 subtitle={`Semua order ${outlet.name}. Order lunas tidak bisa diubah; struk selalu bisa dibuka ulang.`}
             />
+            <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card lg:grid-cols-4 lg:divide-x lg:divide-border">
+                {cards.map((stat) => (
+                    <div key={stat.label} className="flex flex-col gap-0.5 px-4.5 py-3.5">
+                        <div className="flex items-center gap-1.5">
+                            <span className={cn('size-1.75 rounded-full', stat.color)} />
+                            <span className="text-label font-medium text-muted-foreground">{stat.label}</span>
+                        </div>
+                        <div className="flex items-end gap-2">
+                            <span className="font-mono text-[22px] font-bold tabular-nums">{stat.value}</span>
+                            <span
+                                className={cn('text-label text-muted-foreground font-medium', stat.mono && 'font-mono')}
+                            >
+                                {stat.sub}
+                            </span>
+                        </div>
+                    </div>
+                ))}
+            </div>
             <FilterBar>
                 <FilterChip label="Status" param="status" options={statusOptions} />
             </FilterBar>
@@ -110,6 +153,10 @@ export default function Index({ outlet, orders }: Props) {
             )}
         </>
     );
+}
+
+function statusCard(label: string, color: string, { count, total }: StatusStat) {
+    return { label, color, value: String(count), sub: formatRupiah(total), mono: true };
 }
 
 function summarizeItems([first, ...rest]: OrderRow['order_items']): string {

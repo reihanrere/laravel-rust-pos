@@ -32,3 +32,22 @@ async fn history_filters_by_status(app: Application) -> laravel::Result<()> {
 
     Ok(())
 }
+
+#[laravel::test]
+async fn history_stats_ignore_the_status_filter(app: Application) -> laravel::Result<()> {
+    let outlet = Outlet::factory().create().await?;
+    create!(Order::factory().paid() { outlet: &outlet, total: 30_000 }).await?;
+    create!(Order::factory().paid() { outlet: &outlet, total: 50_000 }).await?;
+    create!(Order::factory().cancelled() { outlet: &outlet, total: 9_000 }).await?;
+    Order::factory().paid().create().await?;
+
+    app.get(format!("/outlets/{}/orders?status=cancelled", outlet.id))
+        .await
+        .assert_inertia()
+        .equals("stats.paid.count", 2)
+        .equals("stats.paid.total", 80_000)
+        .equals("stats.pending.total", 0)
+        .equals("stats.average_paid", 40_000);
+
+    Ok(())
+}

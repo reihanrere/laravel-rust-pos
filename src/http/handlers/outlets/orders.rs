@@ -10,6 +10,21 @@ use serde::Serialize;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
 
+#[derive(Serialize)]
+pub struct StatusStat {
+    count: u64,
+    total: i64,
+}
+
+async fn status_stat(outlet: &Outlet, status: OrderStatus) -> laravel::Result<StatusStat> {
+    let orders = || outlet.orders().filter(Order::status.eq(status));
+
+    Ok(StatusStat {
+        count: orders().count().await?,
+        total: orders().sum(Order::total).await?.unwrap_or(0),
+    })
+}
+
 #[laravel::query]
 #[derive(Serialize)]
 pub struct OrderFilters {
@@ -28,7 +43,16 @@ pub async fn index(outlet: Outlet, Query(filters): Query<OrderFilters>) -> larav
         .await?
         .with_query_string();
 
-    Ok(inertia::render("Orders/Index", props! { outlet, orders, filters }))
+    let paid = status_stat(&outlet, OrderStatus::Paid).await?;
+    let pending = status_stat(&outlet, OrderStatus::Pending).await?;
+    let cancelled = status_stat(&outlet, OrderStatus::Cancelled).await?;
+    let average_paid = paid.total.checked_div(paid.count as i64).unwrap_or(0);
+    let stats = json!({ "paid": paid, "pending": pending, "cancelled": cancelled, "average_paid": average_paid });
+
+    Ok(inertia::render(
+        "Orders/Index",
+        props! { outlet, orders, filters, stats },
+    ))
 }
 
 #[input]
