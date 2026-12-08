@@ -20,8 +20,8 @@ export default function PosLayout({ children, title = 'Kasir' }: { children: Rea
     const now = useClock();
 
     return (
-        <div className="flex h-svh flex-col bg-background text-foreground">
-            <header className="flex h-14 shrink-0 items-center justify-between gap-2 bg-inverse px-3 text-inverse-foreground sm:gap-4 sm:px-5">
+        <div className="flex h-svh flex-col bg-background text-foreground print:block print:h-auto">
+            <header className="flex h-14 shrink-0 items-center justify-between gap-2 bg-inverse px-3 text-inverse-foreground sm:gap-4 sm:px-5 print:hidden">
                 <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                     <BrandMark tone="inverse" />
                     <span className="text-ui font-bold">{title}</span>
@@ -57,7 +57,7 @@ export default function PosLayout({ children, title = 'Kasir' }: { children: Rea
                     </Link>
                 </div>
             </header>
-            <main className="flex min-h-0 flex-1 flex-col">{children}</main>
+            <main className="flex min-h-0 flex-1 flex-col print:block">{children}</main>
         </div>
     );
 }

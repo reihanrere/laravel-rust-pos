@@ -1,12 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Head, useForm } from '@inertiajs/react';
 import { PlusIcon, SearchIcon, Trash2Icon } from 'lucide-react';
 
+import { Field } from '@/components/field';
+import { MoneyInput } from '@/components/money-input';
 import { MoneyText } from '@/components/money-text';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogBody,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { QuantityStepper } from '@/components/quantity-stepper';
 import { Kbd } from '@/components/ui/kbd';
 import { focusRing } from '@/lib/focus';
+import { formatRupiah } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { Outlet } from '@/types';
 
@@ -22,7 +35,7 @@ interface Props {
 }
 
 // The cashier's screen (frame 01.2 in p_kasir.py): the outlet's menu on the left, the order on the right.
-export default function Index({ menuItems }: Props) {
+export default function Index({ menuItems, outlet }: Props) {
     const [search, setSearch] = useState('');
     const [quantities, setQuantities] = useState<Record<string, number>>({});
     const [lastAdded, setLastAdded] = useState<{ id: string } | null>(null);
@@ -132,9 +145,121 @@ export default function Index({ menuItems }: Props) {
                     onDecrement={decrement}
                     onClear={clear}
                     lastAdded={lastAdded}
+                    outlet={outlet}
                 />
             </div>
         </>
+    );
+}
+
+const quickCashAmounts = [20_000, 50_000, 100_000];
+
+interface CashPaymentDialogProps {
+    open: boolean;
+    onClose: () => void;
+    outlet: Outlet;
+    lines: { item: MenuItem; quantity: number }[];
+    quantity: number;
+    total: number;
+}
+
+// The cash payment dialog (frame 01.4 in p_kasir.py).
+function CashPaymentDialog({ open, onClose, outlet, lines, quantity, total }: CashPaymentDialogProps) {
+    const form = useForm<{ checkout_key: string; cash_received: number | null }>({
+        checkout_key: '',
+        cash_received: null,
+    });
+    const change = form.data.cash_received === null ? null : form.data.cash_received - total;
+    const isShort = change !== null && change < 0;
+
+    useEffect(() => {
+        if (open) form.setData({ checkout_key: crypto.randomUUID(), cash_received: null });
+    }, [open]);
+
+    function submit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        form.transform((data) => ({
+            ...data,
+            items: lines.map(({ item, quantity }) => ({ outlet_menu_item_id: item.id, quantity })),
+        }));
+        form.post(`/outlets/${outlet.id}/orders`);
+        form.reset();
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={(next) => !next && !form.processing && onClose()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Bayar tunai</DialogTitle>
+                    <DialogDescription>{`${lines.length} menu · ${quantity} porsi`}</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={submit} className="contents">
+                    <DialogBody>
+                        <div className="flex items-center justify-between gap-2 rounded-xl bg-muted px-4 py-3.5">
+                            <span className="text-sm font-semibold text-subtle-foreground">Total tagihan</span>
+                            <MoneyText value={total} className="text-title font-bold" />
+                        </div>
+                        <Field
+                            label="Uang diterima"
+                            error={
+                                form.errors.cash_received ??
+                                (isShort ? `Uang kurang ${formatRupiah(-change)}. Pembayaran ditolak.` : undefined)
+                            }
+                        >
+                            <MoneyInput
+                                size="lg"
+                                value={form.data.cash_received}
+                                onValueChange={(value) => form.setData('cash_received', value)}
+                            />
+                        </Field>
+                        <div className="grid grid-cols-4 gap-2">
+                            <Button
+                                type="button"
+                                variant={form.data.cash_received === total ? 'dark' : 'secondary'}
+                                className="h-10"
+                                onClick={() => form.setData('cash_received', total)}
+                            >
+                                Uang pas
+                            </Button>
+                            {quickCashAmounts.map((amount) => (
+                                <Button
+                                    key={amount}
+                                    type="button"
+                                    variant={form.data.cash_received === amount ? 'dark' : 'secondary'}
+                                    className="h-10"
+                                    onClick={() => form.setData('cash_received', amount)}
+                                >
+                                    <MoneyText value={amount} prefix={false} />
+                                </Button>
+                            ))}
+                        </div>
+                        {change !== null && (
+                            <div
+                                className={cn(
+                                    'flex items-center justify-between gap-2 rounded-xl px-4 py-3.5',
+                                    isShort ? 'bg-destructive-muted text-destructive' : 'bg-success-muted text-success',
+                                )}
+                            >
+                                <span className="text-ui font-bold">{isShort ? 'Kurang' : 'Kembalian'}</span>
+                                <MoneyText value={change} className="text-display font-bold" />
+                            </div>
+                        )}
+                        {Object.keys(form.errors).some((key) => key.startsWith('items')) && (
+                            <p className="text-sm text-destructive">
+                                Ada menu yang tidak tersedia lagi. Periksa pesanan.
+                            </p>
+                        )}
+                    </DialogBody>
+                    <DialogFooter>
+                        <DialogClose render={<Button type="button" variant="secondary" />}>Batal</DialogClose>
+                        <Button type="submit" disabled={form.data.cash_received === null || isShort || form.processing}>
+                            Selesaikan pembayaran
+                            <Kbd inverse>Enter</Kbd>
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -145,10 +270,13 @@ interface OrderPanelProps {
     onDecrement: (id: string) => void;
     onClear: () => void;
     lastAdded: { id: string } | null;
+    outlet: Outlet;
 }
 
-function OrderPanel({ quantities, menuItems, onIncrement, onDecrement, onClear, lastAdded }: OrderPanelProps) {
+function OrderPanel({ quantities, menuItems, onIncrement, onDecrement, onClear, lastAdded, outlet }: OrderPanelProps) {
     const list = useRef<HTMLUListElement>(null);
+    const payButton = useRef<HTMLButtonElement>(null);
+    const [openModal, setOpenModal] = useState<boolean>(false);
     const menuById = new Map(menuItems.map((item) => [item.id, item]));
     const lines = Object.entries(quantities).flatMap(([id, quantity]) => {
         const item = menuById.get(id);
@@ -156,11 +284,26 @@ function OrderPanel({ quantities, menuItems, onIncrement, onDecrement, onClear, 
     });
     const totalQuantity = lines.reduce((sum, line) => sum + line.quantity, 0);
     const total = lines.reduce((sum, line) => sum + line.item.price * line.quantity, 0);
+    const canPay = totalQuantity > 0;
 
     useEffect(() => {
         if (!lastAdded) return;
         list.current?.querySelector(`[data-id="${lastAdded.id}"]`)?.scrollIntoView({ block: 'nearest' });
     }, [lastAdded]);
+
+    useEffect(() => {
+        function openPayment(event: KeyboardEvent) {
+            if (event.key === 'F9') {
+                event.preventDefault();
+                // A disabled button ignores click(), so F9 does nothing while the cart is empty...
+                payButton.current?.click();
+            }
+        }
+
+        window.addEventListener('keydown', openPayment);
+
+        return () => window.removeEventListener('keydown', openPayment);
+    }, []);
 
     return (
         <aside
@@ -229,11 +372,25 @@ function OrderPanel({ quantities, menuItems, onIncrement, onDecrement, onClear, 
                     <span className="text-base font-bold">Total</span>
                     <MoneyText value={total} className="text-money font-bold" />
                 </div>
-                <Button size="lg" className="w-full" disabled>
+                <Button
+                    ref={payButton}
+                    onClick={() => setOpenModal(true)}
+                    size="lg"
+                    className="w-full"
+                    disabled={!canPay}
+                >
                     Bayar tunai
-                    <Kbd inverse>F9</Kbd>
+                    <Kbd inverse={canPay}>F9</Kbd>
                 </Button>
             </footer>
+            <CashPaymentDialog
+                open={openModal}
+                onClose={() => setOpenModal(false)}
+                quantity={totalQuantity}
+                total={total}
+                outlet={outlet}
+                lines={lines}
+            />
         </aside>
     );
 }
