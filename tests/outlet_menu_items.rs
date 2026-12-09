@@ -1,4 +1,4 @@
-use app::models::{MenuItem, Outlet, OutletMenuItem, User};
+use app::models::{MenuItem, Outlet, OutletMembership, OutletMenuItem, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -6,6 +6,7 @@ use laravel::testing::prelude::*;
 async fn the_pos_lists_only_active_menu_items_of_the_outlet(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     OutletMenuItem::factory()
         .count(2)
         .for_(OutletMenuItem::outlet, &outlet)
@@ -28,6 +29,7 @@ async fn the_pos_lists_only_active_menu_items_of_the_outlet(app: Application) ->
 async fn the_pos_sorts_menu_items_by_name(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     for name in ["Soto Betawi", "Es Teh Manis", "Nasi Goreng Kampung"] {
         let menu_item = create!(MenuItem::factory() { name }).await?;
         create!(OutletMenuItem::factory() { outlet: &outlet, menu_item: &menu_item }).await?;

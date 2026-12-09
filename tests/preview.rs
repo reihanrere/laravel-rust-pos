@@ -1,4 +1,5 @@
-use app::models::{Outlet, User};
+use app::models::{Outlet, OutletMembership, User};
+use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -20,6 +21,7 @@ async fn the_component_preview_is_hidden_outside_local(app: Application) {
 async fn demo_persona_is_not_shared_outside_local(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
 
     app.get(format!("/outlets/{}/menu-items", outlet.id))
         .acting_as(&user)

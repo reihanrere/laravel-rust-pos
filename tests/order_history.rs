@@ -1,4 +1,4 @@
-use app::models::{Order, Outlet, User};
+use app::models::{Order, Outlet, OutletMembership, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -7,6 +7,7 @@ use laravel::time::Timestamp;
 async fn history_lists_only_the_outlets_orders(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     let order = create!(Order::factory() { outlet: &outlet }).await?;
     Order::factory().create().await?;
 
@@ -26,6 +27,7 @@ async fn history_lists_only_the_outlets_orders(app: Application) -> laravel::Res
 async fn history_filters_by_status(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     create!(Order::factory().paid() { outlet: &outlet }).await?;
     create!(Order::factory().cancelled() { outlet: &outlet }).await?;
 
@@ -43,6 +45,7 @@ async fn history_filters_by_status(app: Application) -> laravel::Result<()> {
 async fn history_stats_ignore_the_status_filter(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     create!(Order::factory().paid() { outlet: &outlet, total: 30_000 }).await?;
     create!(Order::factory().paid() { outlet: &outlet, total: 50_000 }).await?;
     create!(Order::factory().cancelled() { outlet: &outlet, total: 9_000 }).await?;
@@ -64,6 +67,7 @@ async fn history_stats_ignore_the_status_filter(app: Application) -> laravel::Re
 async fn history_searches_by_order_number(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     create!(Order::factory() { outlet: &outlet, number: 7 }).await?;
     create!(Order::factory() { outlet: &outlet, number: 142 }).await?;
 
@@ -86,6 +90,7 @@ async fn history_searches_by_order_number(app: Application) -> laravel::Result<(
 async fn history_filters_by_the_day_in_western_indonesia_time(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     // 6 December in WIB runs from 17:00 UTC on the 5th to 17:00 UTC on the 6th.
     for (number, created_at) in [
         (1, "2026-12-05T16:59:59Z"),

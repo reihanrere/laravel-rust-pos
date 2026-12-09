@@ -1,8 +1,11 @@
 use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
 
-use crate::models::{Outlet, OutletMenuItem};
+use crate::models::{Outlet, OutletMenuItem, OutletPolicy, User};
 
-pub async fn index(outlet: Outlet) -> laravel::Result<Page> {
+pub async fn index(user: Authenticated<User>, outlet: Outlet) -> laravel::Result<Page> {
+    user.authorize(OutletPolicy::sell, &outlet).await?;
+
     let mut menu_items = outlet
         .outlet_menu_items()
         .filter(OutletMenuItem::is_active.eq(true))

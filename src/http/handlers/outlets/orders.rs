@@ -1,8 +1,10 @@
-use crate::models::{Order, OrderItem, OrderStatus, Outlet, OutletMenuItem, Payment, PaymentMethod, PaymentStatus};
+use crate::models::{
+    Order, OrderItem, OrderStatus, Outlet, OutletMenuItem, OutletPolicy, Payment, PaymentMethod, PaymentStatus, User,
+};
 use laravel::http::Query;
 use laravel::inertia::{Page, props};
 use laravel::model::{create, update};
-use laravel::prelude::{Redirect, Valid, redirect};
+use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::{Timestamp, civil::Date};
 use laravel::validation::invalid;
@@ -66,7 +68,13 @@ pub struct OrderFilters {
     #[validate(min_value(1))]
     page: u32,
 }
-pub async fn index(outlet: Outlet, Query(filters): Query<OrderFilters>) -> laravel::Result<Page> {
+pub async fn index(
+    user: Authenticated<User>,
+    outlet: Outlet,
+    Query(filters): Query<OrderFilters>,
+) -> laravel::Result<Page> {
+    user.authorize(OutletPolicy::sell, &outlet).await?;
+
     let period = filters.date.map(day_period).transpose()?;
     let number = filters.q.as_deref().map(searched_number);
 
@@ -116,8 +124,18 @@ pub struct StoreOrderItem {
     quantity: i32,
 }
 
-pub async fn store(outlet: Outlet, Valid(input): Valid<StoreOrder>) -> laravel::Result<Redirect> {
-    if let Some(order) = Order::first_where(Order::checkout_key.eq(input.checkout_key)).await? {
+pub async fn store(
+    user: Authenticated<User>,
+    outlet: Outlet,
+    Valid(input): Valid<StoreOrder>,
+) -> laravel::Result<Redirect> {
+    user.authorize(OutletPolicy::sell, &outlet).await?;
+    if let Some(order) = Order::query()
+        .filter(Order::outlet_id.eq(outlet.id))
+        .filter(Order::checkout_key.eq(input.checkout_key))
+        .first()
+        .await?
+    {
         return Ok(redirect!(show, &order));
     }
 
@@ -201,6 +219,7 @@ pub async fn store(outlet: Outlet, Valid(input): Valid<StoreOrder>) -> laravel::
         }
         Err(error) if db::is_unique_violation(&error) => {
             let order = Order::query()
+                .filter(Order::outlet_id.eq(outlet.id))
                 .filter(Order::checkout_key.eq(input.checkout_key))
                 .first_or_fail()
                 .await?;
@@ -210,8 +229,9 @@ pub async fn store(outlet: Outlet, Valid(input): Valid<StoreOrder>) -> laravel::
     }
 }
 
-pub async fn show(mut order: Order) -> laravel::Result<Page> {
+pub async fn show(user: Authenticated<User>, mut order: Order) -> laravel::Result<Page> {
     order.load((Order::outlet, Order::order_items, Order::payments)).await?;
+    user.authorize(OutletPolicy::sell, &order.outlet).await?;
 
     Ok(inertia::render("Pos/Receipt", props! { order }))
 }
