@@ -1,9 +1,10 @@
 use laravel::db::seeder;
 use laravel::model::create;
 
-use crate::models::{MenuItem, Outlet, OutletMenuItem, User};
+use crate::models::{MenuItem, Outlet, OutletMembership, OutletMenuItem, OutletRole, User};
 
-// The sample menu of the design (frame 01.2), so the POS looks like the mockups out of the box.
+const OUTLETS: [(&str, &str); 2] = [("Cabang Dago", "DGO"), ("Cabang Cinere", "CNR")];
+
 const MENU: [(&str, i64, bool); 16] = [
     ("Nasi Goreng Kampung", 28_000, true),
     ("Nasi Goreng Seafood", 35_000, true),
@@ -23,27 +24,58 @@ const MENU: [(&str, i64, bool); 16] = [
     ("Air Mineral", 5_000, true),
 ];
 
+const USERS: [(&str, &str, OutletRole); 3] = [
+    ("Owner", "owner@example.com", OutletRole::Owner),
+    ("Cashier", "cashier@example.com", OutletRole::Cashier),
+    ("Kitchen", "kitchen@example.com", OutletRole::Kitchen),
+];
+
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
-    // User::factory().count(10).create().await?;
-
-    create!(User::factory() {
-        name: "Test User",
-        email: "test@example.com",
-    })
-    .await?;
-
-    let outlet = create!(Outlet::factory() { name: "Cabang Dago" }).await?;
+    let mut menu_items = Vec::new();
 
     for (name, price, is_active) in MENU {
-        let menu_item = create!(MenuItem::factory() { name }).await?;
-        create!(OutletMenuItem::factory() {
-            outlet: &outlet,
-            menu_item: &menu_item,
-            price,
-            is_active,
+        let menu_item = create!(MenuItem::factory() {
+            name
         })
         .await?;
+
+        menu_items.push((menu_item, price, is_active));
+    }
+
+    let mut users = Vec::new();
+
+    for (name, email, role) in USERS {
+        let user = create!(User::factory() {
+            name,
+            email,
+        })
+        .await?;
+
+        users.push((user, role));
+    }
+
+    for (name, code) in OUTLETS {
+        let outlet = create!(Outlet::factory() { name, code }).await?;
+
+        for (menu_item, price, is_active) in &menu_items {
+            create!(OutletMenuItem::factory() {
+                outlet: &outlet,
+                menu_item,
+                price: *price,
+                is_active: *is_active,
+            })
+            .await?;
+        }
+
+        for (user, role) in &users {
+            create!(OutletMembership::factory() {
+                user,
+                outlet: &outlet,
+                role: *role,
+            })
+            .await?;
+        }
     }
 
     Ok(())

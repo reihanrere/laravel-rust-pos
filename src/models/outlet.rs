@@ -30,7 +30,7 @@ impl OutletFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Outlet> {
         create!(Outlet {
             name: fake.company(),
-            code: "DGO",
+            code: fake.alphanumeric(3).to_uppercase(),
             last_order_number: 0
         })
     }
