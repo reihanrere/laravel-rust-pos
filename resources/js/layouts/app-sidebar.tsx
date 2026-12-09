@@ -13,7 +13,6 @@ import {
 import { Kbd } from '@/components/ui/kbd';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { focusRing } from '@/lib/focus';
-import { visitWithQuery } from '@/lib/url-query';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types';
 
@@ -147,6 +146,11 @@ function SidebarContent({ active }: { active?: NavId }) {
     const allowed = user ? allowedFor[user.role] : null;
     const path = new URL(url, 'http://localhost').pathname;
 
+    const hrefs: Partial<Record<NavId, string>> = {
+        pos: `/outlets/${activeOutlet?.id}/menu-items`,
+        orders: `/outlets/${activeOutlet?.id}/orders`,
+    };
+
     return (
         <>
             <div className="flex flex-col gap-3.5 px-4 pt-5 pb-4">
@@ -159,7 +163,9 @@ function SidebarContent({ active }: { active?: NavId }) {
 
             <nav aria-label="Navigasi utama" className="flex flex-1 flex-col overflow-y-auto px-2.5 pt-1 pb-2.5">
                 {navigation.map(({ group, items }) => {
-                    const visible = items.filter((item) => allowed === null || allowed.includes(item.id));
+                    const visible = items.filter(
+                        (item) => hrefs[item.id] && (allowed === null || allowed.includes(item.id)),
+                    );
 
                     if (visible.length === 0) {
                         return null;
@@ -171,7 +177,7 @@ function SidebarContent({ active }: { active?: NavId }) {
                                 {group}
                             </p>
                             {visible.map((item) => {
-                                const on = active ? active === item.id : path.startsWith(item.href);
+                                const on = active ? active === item.id : path === hrefs[item.id];
 
                                 return (
                                     <Link
@@ -243,8 +249,6 @@ function OutletSwitcher({
     outlets: { id: string; name: string }[];
     active: { id: string; name: string } | null;
 }) {
-    const { url } = usePage();
-
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
@@ -266,7 +270,7 @@ function OutletSwitcher({
             <DropdownMenuContent className="min-w-52">
                 <DropdownMenuRadioGroup
                     value={active?.id ?? ''}
-                    onValueChange={(id: string) => visitWithQuery(url, { outlet: id })}
+                    onValueChange={(id: string) => router.visit(`/outlets/${id}/menu-items`)}
                 >
                     {outlets.map((outlet) => (
                         <DropdownMenuRadioItem key={outlet.id} value={outlet.id}>

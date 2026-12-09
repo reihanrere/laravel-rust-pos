@@ -14,9 +14,14 @@ import type { Outlet, Shift } from '@/types';
 // "· sejak 08:02" part of the shift chip and the Back-office label are hidden. On phones (below `sm`) the bar
 // also drops the outlet name, the clock and the cashier's name, so it never scrolls sideways.
 export default function PosLayout({ children, title = 'Kasir' }: { children: ReactNode; title?: string }) {
-    // POS routes bind their outlet in the URL; until login exists it wins over the demo `activeOutlet`.
-    const { activeOutlet, shift, outlet } = usePage<{ outlet?: Outlet }>().props;
-    const outletName = (outlet ?? activeOutlet)?.name;
+    // The URL names the outlet on the POS and history pages; a receipt URL does not, so it comes from the order.
+    // Both win over `activeOutlet`, which falls back to the user's first outlet.
+    const { activeOutlet, shift, outlet, order } = usePage<{
+        outlet?: Outlet;
+        order?: { outlet_id: string; outlet: { name: string } };
+    }>().props;
+    const outletId = outlet?.id ?? order?.outlet_id ?? activeOutlet?.id;
+    const outletName = (outlet ?? order?.outlet ?? activeOutlet)?.name;
     const now = useClock();
 
     return (
@@ -31,7 +36,7 @@ export default function PosLayout({ children, title = 'Kasir' }: { children: Rea
                         </span>
                     )}
                 </div>
-                <ShiftChip shift={shift} />
+                {shift && <ShiftChip shift={shift} />}
                 <div className="flex shrink-0 items-center gap-3.5">
                     {now && (
                         <>
@@ -44,7 +49,7 @@ export default function PosLayout({ children, title = 'Kasir' }: { children: Rea
                         </>
                     )}
                     <Link
-                        href="/menu"
+                        href={outletId ? `/outlets/${outletId}/orders` : '/outlets'}
                         aria-label="Back-office"
                         className={cn(
                             'flex h-8 items-center gap-1.5 rounded-lg px-3 text-label font-semibold inset-ring-1 inset-ring-inverse-border-strong hover:bg-inverse-raised max-xl:px-2',

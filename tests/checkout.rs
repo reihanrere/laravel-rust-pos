@@ -1,16 +1,19 @@
-use app::models::{Order, Outlet, OutletMenuItem};
+use app::models::{Order, Outlet, OutletMembership, OutletMenuItem, User};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn cash_checkout_stores_the_order_items_and_payment(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     let rice = create!(OutletMenuItem::factory() { outlet: &outlet, price: 28_000 }).await?;
     let tea = create!(OutletMenuItem::factory() { outlet: &outlet, price: 11_000 }).await?;
     let key = "7f3c2a91-0000-4000-8000-00000000e04b";
 
     let response = app
         .post(format!("/outlets/{}/orders", outlet.id))
+        .acting_as(&user)
         .json(json!({
             "checkout_key": key,
             "items": [
@@ -42,10 +45,13 @@ async fn cash_checkout_stores_the_order_items_and_payment(app: Application) -> l
 
 #[laravel::test]
 async fn insufficient_cash_is_rejected(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     let rice = create!(OutletMenuItem::factory() { outlet: &outlet, price: 50_000 }).await?;
 
     app.post(format!("/outlets/{}/orders", outlet.id))
+        .acting_as(&user)
         .json(json!({
             "checkout_key": "7f3c2a91-0000-4000-8000-00000000e04b",
             "items": [{ "outlet_menu_item_id": rice.id, "quantity": 1 }],
@@ -62,7 +68,9 @@ async fn insufficient_cash_is_rejected(app: Application) -> laravel::Result<()> 
 
 #[laravel::test]
 async fn retrying_with_the_same_key_keeps_one_order(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     let rice = create!(OutletMenuItem::factory() { outlet: &outlet, price: 28_000 }).await?;
     let body = json!({
         "checkout_key": "7f3c2a91-0000-4000-8000-00000000e04b",
@@ -71,9 +79,11 @@ async fn retrying_with_the_same_key_keeps_one_order(app: Application) -> laravel
     });
 
     app.post(format!("/outlets/{}/orders", outlet.id))
+        .acting_as(&user)
         .json(body.clone())
         .await;
     app.post(format!("/outlets/{}/orders", outlet.id))
+        .acting_as(&user)
         .json(body)
         .await
         .assert_redirect();
@@ -86,11 +96,14 @@ async fn retrying_with_the_same_key_keeps_one_order(app: Application) -> laravel
 
 #[laravel::test]
 async fn inactive_and_other_outlet_menu_items_are_rejected(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     let inactive = create!(OutletMenuItem::factory() { outlet: &outlet, is_active: false }).await?;
     let elsewhere = OutletMenuItem::factory().create().await?;
 
     app.post(format!("/outlets/{}/orders", outlet.id))
+        .acting_as(&user)
         .json(json!({
             "checkout_key": "7f3c2a91-0000-4000-8000-00000000e04b",
             "items": [
@@ -109,9 +122,12 @@ async fn inactive_and_other_outlet_menu_items_are_rejected(app: Application) -> 
 
 #[laravel::test]
 async fn an_empty_cart_is_rejected(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
 
     app.post(format!("/outlets/{}/orders", outlet.id))
+        .acting_as(&user)
         .json(json!({
             "checkout_key": "7f3c2a91-0000-4000-8000-00000000e04b",
             "items": [],
@@ -125,10 +141,13 @@ async fn an_empty_cart_is_rejected(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn a_successful_checkout_flashes_a_toast(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     let rice = create!(OutletMenuItem::factory() { outlet: &outlet, price: 28_000 }).await?;
 
     app.post(format!("/outlets/{}/orders", outlet.id))
+        .acting_as(&user)
         .json(json!({
             "checkout_key": "7f3c2a91-0000-4000-8000-00000000e04b",
             "items": [{ "outlet_menu_item_id": rice.id, "quantity": 1 }],
@@ -145,10 +164,13 @@ async fn a_successful_checkout_flashes_a_toast(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn the_receipt_shows_items_and_payment(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &outlet }).await?;
     let rice = create!(OutletMenuItem::factory() { outlet: &outlet, price: 28_000 }).await?;
 
     app.post(format!("/outlets/{}/orders", outlet.id))
+        .acting_as(&user)
         .json(json!({
             "checkout_key": "7f3c2a91-0000-4000-8000-00000000e04b",
             "items": [{ "outlet_menu_item_id": rice.id, "quantity": 1 }],
@@ -166,8 +188,11 @@ async fn the_receipt_shows_items_and_payment(app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn order_numbers_count_up_per_outlet_and_ignore_retries(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
     let dago = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &dago }).await?;
     let kemang = Outlet::factory().create().await?;
+    create!(OutletMembership::factory() { user: &user, outlet: &kemang }).await?;
     let dago_rice = create!(OutletMenuItem::factory() { outlet: &dago, price: 28_000 }).await?;
     let kemang_rice = create!(OutletMenuItem::factory() { outlet: &kemang, price: 28_000 }).await?;
 
@@ -179,6 +204,7 @@ async fn order_numbers_count_up_per_outlet_and_ignore_retries(app: Application) 
         (&kemang, &kemang_rice, "7f3c2a91-0000-4000-8000-000000000003"),
     ] {
         app.post(format!("/outlets/{}/orders", outlet.id))
+            .acting_as(&user)
             .json(json!({
                 "checkout_key": key,
                 "items": [{ "outlet_menu_item_id": menu.id, "quantity": 1 }],
