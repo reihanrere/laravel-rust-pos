@@ -1,4 +1,4 @@
-use app::models::Outlet;
+use app::models::{Outlet, User};
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -18,9 +18,11 @@ async fn the_component_preview_is_hidden_outside_local(app: Application) {
 
 #[laravel::test]
 async fn demo_persona_is_not_shared_outside_local(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
     let outlet = Outlet::factory().create().await?;
 
     app.get(format!("/outlets/{}/menu-items", outlet.id))
+        .acting_as(&user)
         .await
         .assert_inertia()
         .equals("auth.user", serde_json::Value::Null)

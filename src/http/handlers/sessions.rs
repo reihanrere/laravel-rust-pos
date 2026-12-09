@@ -40,7 +40,7 @@ pub async fn store(auth: Auth<User>, login: ValidRequest<StoreSession>) -> larav
 
     rate_limit::clear(&key).await?;
 
-    Ok(Redirect::to("/"))
+    Ok(Redirect::to("/outlets"))
 }
 
 pub async fn destroy(auth: Auth<User>, inertia: Inertia) -> laravel::Result<Redirect> {
